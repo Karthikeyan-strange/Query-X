@@ -2,6 +2,7 @@ import { Component, useEffect, useMemo, useState, type ErrorInfo, type ReactNode
 import { CircleAlert, CloudRain, LocateFixed, RotateCcw, Warehouse } from 'lucide-react'
 import L from 'leaflet'
 import { Circle, MapContainer, Marker, Polyline, Popup, TileLayer, useMap } from 'react-leaflet'
+import cycloneImg from '../../assets/cyclone-hazard.png'
 import {
   baseOperationalMarkers,
   deliveryRoutes,
@@ -54,6 +55,15 @@ function getDisruptionSvg(disruptionKind?: DisruptionKind): string {
 }
 
 function markerIcon(kind: DeliveryMarkerKind, disruptionKind?: DisruptionKind, severity?: string) {
+  if (kind === 'disruption' && disruptionKind === 'Cyclone watch') {
+    return L.divIcon({
+      className: 'delivery-marker-icon',
+      html: `<span class="cyclone-marker-wrap" aria-hidden="true"><img class="cyclone-marker-img" src="${cycloneImg}" alt="Cyclone" /></span>`,
+      iconSize: [38, 38],
+      iconAnchor: [19, 19],
+      popupAnchor: [0, -20],
+    })
+  }
   const marker = markerStyles[kind]
   const modifier = disruptionKind ? ` map-marker-${disruptionKind.toLowerCase().replaceAll(' ', '-')}` : ''
   const pulseClass = kind === 'disruption' && severity !== 'low' ? ' is-hazard-pulse' : ''
@@ -316,7 +326,11 @@ export default function DeliveryMap({ markers, routes = deliveryRoutes }: Delive
       ))}
       {hazardLegend.map((h) => (
         <span className="legend-chip" key={h.label}>
-          <i className={`legend-svg-badge ${h.className}`} dangerouslySetInnerHTML={{ __html: h.svg }} />
+          {h.label === 'Cyclone' ? (
+            <img className="legend-cyclone-img" src={cycloneImg} alt="Cyclone" />
+          ) : (
+            <i className={`legend-svg-badge ${h.className}`} dangerouslySetInnerHTML={{ __html: h.svg }} />
+          )}
           {h.label}
         </span>
       ))}

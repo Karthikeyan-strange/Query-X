@@ -1166,17 +1166,20 @@ export default function DashboardPage() {
   }, [showToast])
 
   const active = (navItems.find(({ label }) => path === pathFor(label))?.label ?? 'Dashboard') as View
-  const investigationsList = complaintList.filter((c) => c.status === 'Investigating' || c.status === 'AI Review')
-  const escalatedList = complaintList.filter((c) => c.status === 'Escalated')
+  const activeComplaints = complaintList.filter((c) => c.status !== 'Resolved')
+  const showResolvedOnly = new URLSearchParams(window.location.search).get('status') === 'Resolved'
+  const investigationsList = activeComplaints.filter((c) => c.status === 'Investigating' || c.status === 'AI Review')
+  const escalatedList = activeComplaints.filter((c) => c.status === 'Escalated')
   const sidebarCounts: Partial<Record<View, number>> = {
-    Complaints: complaintList.length,
+    Complaints: activeComplaints.length,
     Investigations: investigationsList.length,
     'Escalated Cases': escalatedList.length,
     'Regional Events': REGIONAL_INCIDENTS.length,
   }
   const visibleRows = active === 'Investigations' ? investigationsList
     : active === 'Escalated Cases' ? escalatedList
-      : active === 'Regional Events' ? complaintList.filter((c) => ['Chennai, TN', 'Salem, TN', 'Erode, TN'].includes(c.location)) : complaintList
+      : active === 'Regional Events' ? activeComplaints.filter((c) => ['Chennai, TN', 'Salem, TN', 'Erode, TN'].includes(c.location))
+        : showResolvedOnly ? complaintList.filter((c) => c.status === 'Resolved') : activeComplaints
   function go(view: View, statusFilter?: string) { setSelectedComplaint(null); const target = `${pathFor(view)}${statusFilter ? `?status=${encodeURIComponent(statusFilter)}` : ''}`; setPath(pathFor(view)); window.history.pushState({}, '', target) }
   function openComplaint(c: Complaint) { setSelectedComplaint(c); window.history.pushState({}, '', `/complaints/${c.id.toLowerCase()}`); setPath(`/complaints/${c.id.toLowerCase()}`); window.scrollTo({ top: 0, behavior: 'smooth' }) }
   const isDetail = Boolean(selectedComplaint)
@@ -1213,7 +1216,7 @@ export default function DashboardPage() {
         <KpiCard title="Critical disruptions" value="03" detail="11 delivery zones affected" icon={<AlertTriangle size={18} />} tone="red" onClick={() => go('Regional Events')} />
         <KpiCard title="Resolved complaints" value={String(complaintList.filter(c => c.status === 'Resolved').length)} detail="Closed with outcome" trend="6.4%" icon={<PackageCheck size={18} />} tone="mint" onClick={() => go('Complaints', 'Resolved')} />
       </section>
-      <div className="dashboard-grid"><ComplaintsTable rows={complaintList} onOpen={openComplaint} onAssignMe={handleAssignMe} onViewAll={() => go('Complaints')} compact /><DeliveryMap /></div>
+      <div className="dashboard-grid"><ComplaintsTable rows={activeComplaints} onOpen={openComplaint} onAssignMe={handleAssignMe} onViewAll={() => go('Complaints')} compact /><DeliveryMap /></div>
       <div className="lower-grid"><ActivityFeed /><QuickActions onNavigate={go} /></div>
       <div className="dashboard-footnote"><ShieldCheck size={14} /> Customer and shipment data is visible to authorized support personnel only.<span>Last synced 2 minutes ago</span></div>
     </> : <>
