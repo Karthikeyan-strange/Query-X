@@ -1,4 +1,4 @@
-import { useMemo, useState, type FormEvent, type ReactNode } from 'react'
+import { useEffect, useMemo, useState, type FormEvent, type ReactNode } from 'react'
 import {
   ArrowLeft, ArrowRight, Bell, Check, CheckCircle2, ChevronDown, ChevronRight,
   CircleHelp, Clock3, FileText, Inbox, LifeBuoy, LogOut, Mail, MapPin, Menu,
@@ -75,7 +75,7 @@ function DashboardHome({ account, tickets, orders, onNavigate, onOpenTicket, onO
   return <>
     <PageTitle eyebrow="YOUR DELIVERY ACCOUNT" title={`Welcome back, ${account.name.split(' ')[0]}`} subtitle="Your orders and support conversations, together in one place." action={<button className="portal-primary title-action" onClick={() => onNavigate('Raise a Complaint')}><Plus size={17} /> Raise a complaint</button>} />
     <div className="customer-metrics"><MetricCard icon={<Package size={18} />} label="Total orders" value={String(orders.length)} note="Linked to this account" tone="brown" /><MetricCard icon={<MessageSquareText size={18} />} label="Active complaints" value={String(active)} note="Being reviewed by our team" tone="gold" /><MetricCard icon={<Clock3 size={18} />} label="Awaiting responses" value={String(awaiting)} note="Support team is reviewing" tone="orange" /><MetricCard icon={<CheckCircle2 size={18} />} label="Resolved complaints" value={String(resolved)} note="Closed with an outcome" tone="teal" /></div>
-    <div className="customer-home-grid"><section className="customer-panel recent-orders"><div className="customer-panel-head"><div><span className="portal-kicker">SHIPMENT OVERVIEW</span><h2>Recent orders</h2><p>Track the latest movement on your deliveries.</p></div><button className="portal-text-link" onClick={() => onNavigate('My Orders')}>All orders <ArrowRight size={15} /></button></div><div className="recent-order-list">{orders.slice(0, 2).map((order) => <OrderCard key={order.id} order={order} onOpen={onOpenOrder} />)}</div></section><section className="customer-panel response-card"><span className="response-icon"><Inbox size={18} /></span><span className="portal-kicker">SUPPORT INBOX</span><h2>{awaiting ? 'A reply is waiting for you' : 'You’re all caught up'}</h2><p>{awaiting ? 'Your support agent has sent an update on an open ticket. Reply in the conversation to keep things moving.' : 'We’ll let you know here when your support team replies.'}</p>{awaiting && <button className="portal-secondary" onClick={() => onOpenTicket(tickets.find((ticket) => ticket.status === 'AWAITING_CUSTOMER')!)}>View reply <ArrowRight size={15} /></button>}</section></div>
+    <div className="customer-home-grid"><section className="customer-panel recent-orders"><div className="customer-panel-head"><div><span className="portal-kicker">SHIPMENT OVERVIEW</span><h2>Recent orders</h2><p>Track the latest movement on your deliveries.</p></div><button className="portal-text-link" onClick={() => onNavigate('My Orders')}>All orders <ArrowRight size={15} /></button></div><div className="recent-order-list">{orders.slice(0, 2).map((order) => <OrderCard key={order.id} order={order} onOpen={onOpenOrder} />)}</div></section><section className="customer-panel response-card"><span className="response-icon"><Inbox size={18} /></span><span className="portal-kicker">SUPPORT INBOX</span><h2>{tickets.some((t) => t.status === 'AWAITING_CUSTOMER') ? 'A reply is waiting for you' : 'You’re all caught up'}</h2><p>{tickets.some((t) => t.status === 'AWAITING_CUSTOMER') ? 'Your support agent has sent an update on an open ticket. Reply in the conversation to keep things moving.' : 'We’ll let you know here when your support team replies.'}</p>{tickets.some((t) => t.status === 'AWAITING_CUSTOMER') && <button className="portal-secondary" onClick={() => onOpenTicket(tickets.find((ticket) => ticket.status === 'AWAITING_CUSTOMER')!)}>View reply <ArrowRight size={15} /></button>}</section></div>
     <section className="customer-panel recent-conversations"><div className="customer-panel-head"><div><span className="portal-kicker">YOUR SUPPORT HISTORY</span><h2>Recent conversations</h2><p>Replies and updates stay together under each ticket.</p></div><button className="portal-text-link" onClick={() => onNavigate('My Support Tickets')}>All tickets <ArrowRight size={15} /></button></div><div className="ticket-list">{tickets.slice(0, 3).map((ticket) => <TicketRow key={ticket.id} ticket={ticket} onOpen={onOpenTicket} compact />)}</div></section>
     <div className="customer-privacy-note"><ShieldCheck size={15} /> Preview mode: sample orders and tickets are shown for interface testing.</div>
   </>
@@ -89,6 +89,13 @@ function OrdersPage({ orders, onOpenOrder }: { orders: CustomerOrder[]; onOpenOr
 
 function ComplaintForm({ account, orders, initialOrderId, onSubmit, onCancel }: { account: CustomerAccount; orders: CustomerOrder[]; initialOrderId?: string; onSubmit: (ticket: CustomerTicket) => void; onCancel: () => void }) {
   const [orderId, setOrderId] = useState(() => orders.some((order) => order.id === initialOrderId) ? initialOrderId! : orders[0]?.id ?? '')
+  useEffect(() => {
+    if (initialOrderId && orders.some((o) => o.id === initialOrderId)) {
+      setOrderId(initialOrderId)
+    } else if (!orders.some((o) => o.id === orderId) && orders[0]?.id) {
+      setOrderId(orders[0].id)
+    }
+  }, [orders, initialOrderId, orderId])
   const [category, setCategory] = useState<CustomerComplaintCategory>('Delayed Delivery')
   const [subject, setSubject] = useState('')
   const [description, setDescription] = useState('')
@@ -168,19 +175,56 @@ function ProfilePage({ account, notificationsEnabled, onToggle }: { account: Cus
   return <><PageTitle eyebrow="ACCOUNT PREFERENCES" title="Profile and settings" subtitle="Sample contact details and customer portal preferences." /><section className="customer-panel profile-card"><div className="profile-card-head"><span className="profile-large-avatar">{account.name.split(' ').map((part) => part[0]).slice(0, 2).join('')}</span><div><h2>{account.name}</h2><span><CheckCircle2 size={14} /> Preview account</span></div></div><div className="profile-details"><label>Registered email<input value={account.email} readOnly /></label><label>Account verification<input value="Preview mode, verification disabled" readOnly /></label></div></section><section className="customer-panel profile-preferences"><span className="portal-kicker">COMMUNICATION</span><h2>Email notifications</h2><p>Receive an email when the support team replies to a ticket.</p><label className="preference-row"><span><Mail size={17} /><span><b>Support ticket updates</b><small>Replies, status changes and resolution notices</small></span></span><input type="checkbox" checked={notificationsEnabled} onChange={onToggle} /></label></section></>
 }
 
+function mapOrderDtoToCustomerOrder(dto: any): CustomerOrder {
+  const statusRaw = String(dto.orderStatus || 'IN_TRANSIT').toUpperCase()
+  const status = statusRaw === 'DELIVERED' ? 'Delivered' : statusRaw === 'DELAYED' ? 'Delayed · In transit' : 'In transit'
+  const cityState = [dto.deliveryCity, dto.deliveryState].filter(Boolean).join(', ') || 'South Region Hub'
+  const dateStr = dto.orderDate || new Date().toISOString()
+  return {
+    id: dto.orderNumber,
+    trackingNumber: `QX-${dto.orderNumber}`,
+    courier: 'QueryX Express',
+    status,
+    shippedAt: dateStr,
+    eta: status === 'Delivered' ? 'Delivered' : 'Scheduled delivery',
+    lastLocation: cityState,
+    events: [
+      {
+        title: status === 'Delivered' ? 'Delivered to recipient' : 'Dispatched in regional network',
+        location: dto.deliveryAddress ? `${dto.deliveryAddress}, ${cityState}` : cityState,
+        date: dateStr,
+        description: `Order ${dto.orderNumber} (${statusRaw})`,
+        complete: true,
+      },
+    ],
+  }
+}
+
 export default function CustomerPortal() {
   const storedUser = getStoredUser()
   const matchedAccount = customerAccounts.find(
     (a) => a.email.toLowerCase() === storedUser?.email?.toLowerCase()
   )
-  const baseAccount = matchedAccount || customerAccounts[0]
   const [account] = useState<CustomerAccount>(() => ({
-    ...baseAccount,
-    name: storedUser?.name || baseAccount.name,
-    email: storedUser?.email || baseAccount.email,
+    name: storedUser?.name || matchedAccount?.name || customerAccounts[0].name,
+    email: storedUser?.email || matchedAccount?.email || customerAccounts[0].email,
+    orders: matchedAccount ? matchedAccount.orders : [],
+    tickets: matchedAccount ? matchedAccount.tickets : [],
   }))
-  const [orders] = useState<CustomerOrder[]>(() => account.orders.map((order) => ({ ...order, events: [...order.events] })))
+  const [orders, setOrders] = useState<CustomerOrder[]>(() => account.orders.map((order) => ({ ...order, events: [...order.events] })))
   const [tickets, setTickets] = useState<CustomerTicket[]>(() => account.tickets.map((ticket) => ({ ...ticket, messages: ticket.messages.map((message) => ({ ...message, unread: Boolean(message.unread) })) })))
+
+  useEffect(() => {
+    api.orders.getMyOrders()
+      .then((data: any[]) => {
+        if (Array.isArray(data) && data.length > 0) {
+          setOrders(data.map(mapOrderDtoToCustomerOrder))
+        }
+      })
+      .catch((err) => {
+        console.warn('Could not load customer orders:', err?.message)
+      })
+  }, [])
   const [section, setSection] = useState<Section>('Dashboard')
   const [selectedTicketId, setSelectedTicketId] = useState('')
   const [selectedOrderId, setSelectedOrderId] = useState('')

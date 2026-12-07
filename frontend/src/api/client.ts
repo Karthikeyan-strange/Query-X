@@ -38,7 +38,7 @@ async function request<T>(endpoint: string, options: RequestInit = {}): Promise<
   let token = getAuthToken()
   if (endpoint.startsWith('/complaints') && options.method !== 'POST') {
     token = localStorage.getItem('queryx_team_token') || token
-  } else if (endpoint.startsWith('/complaints') && options.method === 'POST') {
+  } else if ((endpoint.startsWith('/complaints') && options.method === 'POST') || endpoint.startsWith('/orders/my-orders')) {
     token = localStorage.getItem('queryx_customer_token') || token
   }
 
@@ -115,5 +115,28 @@ export const api = {
   responses: {
     getByComplaintId: (complaintId: string) => request<any[]>(`/responses/complaint/${complaintId}`),
     approve: (responseId: string) => request<any>(`/responses/${responseId}/approve`, { method: 'POST' }),
+  },
+
+  // External Delivery App Integrations & Webhooks
+  integrations: {
+    getOverview: () => request<any>('/integrations/overview'),
+    setPartnerConnection: (partnerId: string, connected: boolean) =>
+      request<any>(`/integrations/partners/${encodeURIComponent(partnerId)}/connection?connected=${connected}`, { method: 'PATCH' }),
+    fetchPartnerOrders: (partnerId: string) =>
+      request<any>(`/integrations/partners/${encodeURIComponent(partnerId)}/orders`),
+    importPartnerOrder: (partnerId: string, orderNumber: string) =>
+      request<any>(`/integrations/partners/${encodeURIComponent(partnerId)}/import-order?orderNumber=${encodeURIComponent(orderNumber)}`, { method: 'POST' }),
+    pushOrderWebhook: (apiKey: string, data: any) =>
+      request<any>('/integrations/webhooks/orders', {
+        method: 'POST',
+        headers: { 'X-API-Key': apiKey },
+        body: JSON.stringify(data),
+      }),
+    pushComplaintWebhook: (apiKey: string, data: any) =>
+      request<any>('/integrations/webhooks/complaints', {
+        method: 'POST',
+        headers: { 'X-API-Key': apiKey },
+        body: JSON.stringify(data),
+      }),
   },
 }

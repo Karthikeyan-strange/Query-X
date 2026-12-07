@@ -20,6 +20,7 @@ function AppRouter() {
     path === '/escalated-cases' ||
     path === '/regional-events' ||
     path === '/shipment-tracking' ||
+    path === '/integrations' ||
     path === '/profile' ||
     path === '/settings' ||
     path.startsWith('/complaints/')

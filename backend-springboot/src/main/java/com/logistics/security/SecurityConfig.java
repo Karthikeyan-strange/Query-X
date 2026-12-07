@@ -46,6 +46,7 @@ public class SecurityConfig {
                 // Public health check and auth endpoints
                 .requestMatchers("/api/health/**", "/actuator/**").permitAll()
                 .requestMatchers("/api/auth/login", "/api/auth/customer/login").permitAll()
+                .requestMatchers("/api/integrations/webhooks/**").permitAll()
                 .requestMatchers(org.springframework.http.HttpMethod.POST, "/api/complaints").permitAll()
                 .requestMatchers(org.springframework.http.HttpMethod.GET, "/api/complaints", "/api/complaints/**").permitAll()
                 // All other API endpoints require valid JWT authentication
@@ -65,11 +66,12 @@ public class SecurityConfig {
                 "https://*.vercel.app",
                 "https://query-x-six.vercel.app",
                 "http://localhost:*",
+                "http://127.0.0.1:*",
                 "https://*.onrender.com"
         ));
         
         configuration.setAllowedMethods(Arrays.asList("GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"));
-        configuration.setAllowedHeaders(Arrays.asList("Authorization", "Content-Type", "Accept", "X-Requested-With", "Origin"));
+        configuration.setAllowedHeaders(Arrays.asList("Authorization", "Content-Type", "Accept", "X-Requested-With", "Origin", "X-API-Key"));
         configuration.setExposedHeaders(List.of("Authorization"));
         configuration.setAllowCredentials(true);
         configuration.setMaxAge(3600L);
