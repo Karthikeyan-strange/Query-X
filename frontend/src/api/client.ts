@@ -75,6 +75,10 @@ export const api = {
       request<any>('/auth/login', { method: 'POST', body: JSON.stringify(data) }),
     customerLogin: (data: { email: string; orderId: string }) =>
       request<any>('/auth/customer/login', { method: 'POST', body: JSON.stringify(data) }),
+    sendCustomerOtp: (data: { email: string; name?: string; phone?: string; isNewAccount?: boolean }) =>
+      request<any>('/auth/customer/send-otp', { method: 'POST', body: JSON.stringify(data) }),
+    verifyCustomerOtp: (data: { email: string; otp: string; name?: string; phone?: string }) =>
+      request<any>('/auth/customer/verify-otp', { method: 'POST', body: JSON.stringify(data) }),
     me: () => request<any>('/auth/me'),
   },
 

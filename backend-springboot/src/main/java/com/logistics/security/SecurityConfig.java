@@ -45,7 +45,7 @@ public class SecurityConfig {
             .authorizeHttpRequests(auth -> auth
                 // Public health check and auth endpoints
                 .requestMatchers("/api/health/**", "/actuator/**").permitAll()
-                .requestMatchers("/api/auth/login", "/api/auth/customer/login").permitAll()
+                .requestMatchers("/api/auth/login", "/api/auth/customer/login", "/api/auth/customer/send-otp", "/api/auth/customer/verify-otp").permitAll()
                 .requestMatchers("/api/integrations/webhooks/**").permitAll()
                 .requestMatchers(org.springframework.http.HttpMethod.POST, "/api/complaints").permitAll()
                 .requestMatchers(org.springframework.http.HttpMethod.GET, "/api/complaints", "/api/complaints/**").permitAll()

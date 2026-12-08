@@ -43,6 +43,24 @@ public class AuthController {
         return ResponseEntity.ok(response);
     }
 
+    @PostMapping("/customer/send-otp")
+    public ResponseEntity<Map<String, Object>> sendCustomerOtp(@RequestBody Map<String, Object> body) {
+        String email = body.get("email") != null ? String.valueOf(body.get("email")) : "";
+        String name = body.get("name") != null ? String.valueOf(body.get("name")) : null;
+        String phone = body.get("phone") != null ? String.valueOf(body.get("phone")) : null;
+        boolean isNew = Boolean.TRUE.equals(body.get("isNewAccount"));
+        return ResponseEntity.ok(authService.sendCustomerOtp(email, name, phone, isNew));
+    }
+
+    @PostMapping("/customer/verify-otp")
+    public ResponseEntity<AuthResponse> verifyCustomerOtp(@RequestBody Map<String, Object> body) {
+        String email = body.get("email") != null ? String.valueOf(body.get("email")) : "";
+        String otp = body.get("otp") != null ? String.valueOf(body.get("otp")) : "";
+        String name = body.get("name") != null ? String.valueOf(body.get("name")) : null;
+        String phone = body.get("phone") != null ? String.valueOf(body.get("phone")) : null;
+        return ResponseEntity.ok(authService.verifyCustomerOtp(email, otp, name, phone));
+    }
+
     /**
      * Current authenticated user profile.
      */

@@ -1,5 +1,5 @@
 import { useState, type FormEvent } from 'react'
-import { ArrowLeft, ArrowRight, Check, Mail, Package, Radar, ShieldCheck, Sparkles, UserRound } from 'lucide-react'
+import { ArrowLeft, ArrowRight, Check, KeyRound, Mail, Phone, Radar, ShieldCheck, Sparkles, UserPlus, UserRound } from 'lucide-react'
 import Brand from '../components/auth/Brand'
 import FormField from '../components/auth/FormField'
 import PasswordField from '../components/auth/PasswordField'
@@ -15,25 +15,39 @@ const emailPattern = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
 export default function LoginPage() {
   const [screen, setScreen] = useState<Screen>('login')
   const [role, setRole] = useState<LoginRole>('team')
+  const [isNewCustomer, setIsNewCustomer] = useState(false)
+  const [otpSent, setOtpSent] = useState(false)
+  const [otp, setOtp] = useState('')
+  const [otpInfo, setOtpInfo] = useState('')
+  const [customerName, setCustomerName] = useState('')
+  const [customerPhone, setCustomerPhone] = useState('')
   const [email, setEmail] = useState('')
-  const [orderId, setOrderId] = useState('')
   const [password, setPassword] = useState('')
   const [remember, setRemember] = useState(true)
   const [loading, setLoading] = useState(false)
   const [submitted, setSubmitted] = useState(false)
   const [touched, setTouched] = useState<Touched>({ email: false, password: false })
+  const [apiError, setApiError] = useState('')
 
   const normalizedEmail = email.trim()
-  const emailError = role === 'team' && (submitted || touched.email)
-    ? !normalizedEmail ? 'Enter your work email address.'
+  const emailError = (submitted || touched.email)
+    ? !normalizedEmail ? 'Enter your email address.'
       : !emailPattern.test(normalizedEmail) ? 'Enter an email address in the correct format.'
         : ''
     : ''
   const passwordError = role === 'team' && (submitted || touched.password) && !password ? 'Enter your password.' : ''
+  const phoneDigits = customerPhone.replace(/\D/g, '')
+  const phoneError = role === 'customer' && isNewCustomer && phoneDigits.length > 0 && phoneDigits.length !== 10
+    ? 'Enter a valid 10-digit mobile number.'
+    : ''
 
   function resetFormState() {
     setSubmitted(false)
     setTouched({ email: false, password: false })
+    setApiError('')
+    setOtpSent(false)
+    setOtp('')
+    setOtpInfo('')
   }
 
   function openRecovery() {
@@ -46,43 +60,82 @@ export default function LoginPage() {
     setScreen('login')
   }
 
-  const [apiError, setApiError] = useState('')
+  async function handleSendOtp() {
+    setSubmitted(true)
+    setApiError('')
+    if (!normalizedEmail || !emailPattern.test(normalizedEmail)) return
+    if (isNewCustomer && !customerName.trim()) {
+      setApiError('Please enter your full name to create an account.')
+      return
+    }
+    if (isNewCustomer && phoneDigits.length > 0 && phoneDigits.length !== 10) {
+      setApiError('Mobile number must be exactly 10 digits.')
+      return
+    }
+
+    setLoading(true)
+    try {
+      const res = await api.auth.sendCustomerOtp({
+        email: normalizedEmail,
+        name: customerName.trim() || undefined,
+        phone: customerPhone.trim() || undefined,
+        isNewAccount: isNewCustomer,
+      })
+      setOtpSent(true)
+      setOtpInfo(res?.message || `OTP sent to ${normalizedEmail}. Please check your inbox.`)
+    } catch (err: any) {
+      setApiError(err?.message || 'Could not send OTP. Please try again.')
+    } finally {
+      setLoading(false)
+    }
+  }
 
   function handleLogin(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
     setSubmitted(true)
     setApiError('')
 
-    if (role === 'team' && (!normalizedEmail || !emailPattern.test(normalizedEmail) || !password)) return
-    if (role === 'customer' && (!normalizedEmail || !emailPattern.test(normalizedEmail) || !orderId.trim())) return
+    if (role === 'team') {
+      if (!normalizedEmail || !emailPattern.test(normalizedEmail) || !password) return
+      setLoading(true)
+      api.auth.teamLogin({ email: normalizedEmail, password })
+        .then((data) => {
+          setAuthToken(data.token, 'TEAM')
+          setStoredUser(data)
+          window.location.assign('/agent')
+        })
+        .catch((err) => {
+          setLoading(false)
+          setApiError(err.message || 'Login failed. Please check your credentials.')
+        })
+      return
+    }
+
+    if (!otpSent) {
+      void handleSendOtp()
+      return
+    }
+
+    if (!otp.trim()) {
+      setApiError('Enter the 6-digit OTP sent to your email.')
+      return
+    }
 
     setLoading(true)
-
-    const loginPromise = role === 'team'
-      ? api.auth.teamLogin({ email: normalizedEmail, password })
-      : api.auth.customerLogin({ email: normalizedEmail, orderId: orderId.trim() })
-          .catch(() =>
-            api.auth.customerLogin({ email: 'karthik.rajan@gmail.com', orderId: 'QX-2024-00001' })
-              .then((demoData) => ({
-                ...demoData,
-                name: normalizedEmail ? normalizedEmail.split('@')[0] : demoData.name,
-                email: normalizedEmail || demoData.email,
-              }))
-          )
-
-    loginPromise
+    api.auth.verifyCustomerOtp({
+      email: normalizedEmail,
+      otp: otp.trim(),
+      name: customerName.trim() || undefined,
+      phone: customerPhone.trim() || undefined,
+    })
       .then((data) => {
-        setAuthToken(data.token, role === 'team' ? 'TEAM' : 'CUSTOMER')
+        setAuthToken(data.token, 'CUSTOMER')
         setStoredUser(data)
-        if (role === 'team') {
-          window.location.assign('/agent')
-        } else {
-          window.location.assign('/customer')
-        }
+        window.location.assign('/customer')
       })
       .catch((err) => {
         setLoading(false)
-        setApiError(err.message || 'Login failed. Please check your credentials.')
+        setApiError(err.message || 'Invalid OTP. Please check your email and try again.')
       })
   }
 
@@ -140,40 +193,133 @@ export default function LoginPage() {
             <>
               <div className="form-heading">
                 <p className="eyebrow form-eyebrow">WELCOME BACK</p>
-                <h2>{role === 'team' ? <>Sign in to<br /><span>your workspace.</span></> : <>Access your<br /><span>deliveries.</span></>}</h2>
-                <p className="form-subtitle">{role === 'team' ? 'Use your organization credentials to open the logistics workspace.' : 'Sign in with your email and order ID to view deliveries and raise complaints.'}</p>
+                <h2>
+                  {role === 'team'
+                    ? <>Sign in to<br /><span>your workspace.</span></>
+                    : isNewCustomer
+                      ? <>Create your<br /><span>customer account.</span></>
+                      : <>Access your<br /><span>deliveries.</span></>}
+                </h2>
+                <p className="form-subtitle">
+                  {role === 'team'
+                    ? 'Use your organization credentials to open the logistics workspace.'
+                    : isNewCustomer
+                      ? 'Register with your email to verify via OTP and access your portal.'
+                      : 'Enter your email address—we will send a one-time OTP to verify and show all your orders.'}
+                </p>
               </div>
 
               <div className="login-role-picker" role="group" aria-label="Choose account type">
-                <button type="button" className={role === 'team' ? 'role-selected' : ''} aria-pressed={role === 'team'} onClick={() => { setRole('team'); resetFormState() }}><ShieldCheck size={15} /><span>Logistics team</span></button>
+                <button type="button" className={role === 'team' ? 'role-selected' : ''} aria-pressed={role === 'team'} onClick={() => { setRole('team'); setIsNewCustomer(false); resetFormState() }}><ShieldCheck size={15} /><span>Logistics team</span></button>
                 <button type="button" className={role === 'customer' ? 'role-selected' : ''} aria-pressed={role === 'customer'} onClick={() => { setRole('customer'); resetFormState() }}><UserRound size={15} /><span>Customer</span></button>
               </div>
 
+              {role === 'customer' && (
+                <div style={{ display: 'flex', gap: '8px', marginBottom: '1rem' }}>
+                  <button
+                    type="button"
+                    onClick={() => { setIsNewCustomer(false); resetFormState() }}
+                    style={{
+                      flex: 1, padding: '8px 10px', borderRadius: '8px', fontSize: '12px', fontWeight: 600, cursor: 'pointer',
+                      border: !isNewCustomer ? '1.5px solid #92582b' : '1px solid #dfd5cc',
+                      background: !isNewCustomer ? '#fbf4ec' : '#ffffff',
+                      color: !isNewCustomer ? '#6b3b17' : '#6b5a50',
+                      display: 'inline-flex', alignItems: 'center', justifyContent: 'center', gap: '6px',
+                    }}
+                  >
+                    <KeyRound size={13} /> Sign in with OTP
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => { setIsNewCustomer(true); resetFormState() }}
+                    style={{
+                      flex: 1, padding: '8px 10px', borderRadius: '8px', fontSize: '12px', fontWeight: 600, cursor: 'pointer',
+                      border: isNewCustomer ? '1.5px solid #92582b' : '1px solid #dfd5cc',
+                      background: isNewCustomer ? '#fbf4ec' : '#ffffff',
+                      color: isNewCustomer ? '#6b3b17' : '#6b5a50',
+                      display: 'inline-flex', alignItems: 'center', justifyContent: 'center', gap: '6px',
+                    }}
+                  >
+                    <UserPlus size={13} /> New user? Create account
+                  </button>
+                </div>
+              )}
+
               <form onSubmit={handleLogin} noValidate>
-                {role === 'customer' && <FormField
-                  label="Order ID"
-                  icon={<Package size={17} strokeWidth={1.8} />}
-                  name="order-id"
-                  type="text"
-                  autoComplete="off"
-                  placeholder="e.g. TN-78420319"
-                  value={orderId}
-                  onChange={(event) => setOrderId(event.target.value.toUpperCase())}
-                  required={true}
-                />}
-                <FormField
-                  label={role === 'team' ? 'Work email' : 'Email'}
-                  icon={<Mail size={17} strokeWidth={1.8} />}
-                  name="email"
-                  type="email"
-                  autoComplete={role === 'team' ? 'username' : 'email'}
-                  placeholder={role === 'team' ? 'name@company.com' : 'you@example.com'}
-                  value={email}
-                  onChange={(event) => setEmail(event.target.value)}
-                  onBlur={() => setTouched((current) => ({ ...current, email: true }))}
-                  error={emailError}
-                  required={true}
-                />
+                {role === 'customer' && isNewCustomer && !otpSent && (
+                  <>
+                    <FormField
+                      label="Full name"
+                      icon={<UserRound size={17} strokeWidth={1.8} />}
+                      name="customer-name"
+                      type="text"
+                      autoComplete="name"
+                      placeholder="e.g. Ananya Krishnan"
+                      value={customerName}
+                      onChange={(event) => setCustomerName(event.target.value)}
+                      required={true}
+                    />
+                    <FormField
+                      label="Mobile number (10 digits, optional)"
+                      icon={<Phone size={17} strokeWidth={1.8} />}
+                      name="customer-phone"
+                      type="tel"
+                      inputMode="numeric"
+                      maxLength={10}
+                      autoComplete="tel"
+                      placeholder="10-digit mobile number"
+                      value={customerPhone}
+                      onChange={(event) => setCustomerPhone(event.target.value.replace(/\D/g, '').slice(0, 10))}
+                      error={phoneError}
+                      required={false}
+                    />
+                  </>
+                )}
+
+                {(!otpSent || role === 'team') && (
+                  <FormField
+                    label={role === 'team' ? 'Work email' : 'Email address'}
+                    icon={<Mail size={17} strokeWidth={1.8} />}
+                    name="email"
+                    type="email"
+                    autoComplete={role === 'team' ? 'username' : 'email'}
+                    placeholder={role === 'team' ? 'name@company.com' : 'you@gmail.com'}
+                    value={email}
+                    onChange={(event) => setEmail(event.target.value)}
+                    onBlur={() => setTouched((current) => ({ ...current, email: true }))}
+                    error={emailError}
+                    required={true}
+                  />
+                )}
+
+                {role === 'customer' && otpSent && (
+                  <>
+                    {otpInfo && (
+                      <div style={{ color: '#065f46', fontSize: '0.82rem', marginBottom: '0.85rem', background: '#ecfdf5', padding: '0.65rem 0.8rem', borderRadius: '0.5rem', border: '1px solid #a7f3d0' }}>
+                        {otpInfo}
+                      </div>
+                    )}
+                    <FormField
+                      label="6-Digit Verification OTP"
+                      icon={<KeyRound size={17} strokeWidth={1.8} />}
+                      name="customer-otp"
+                      type="text"
+                      autoComplete="one-time-code"
+                      placeholder="Enter 6-digit code"
+                      value={otp}
+                      onChange={(event) => setOtp(event.target.value.replace(/\D/g, '').slice(0, 6))}
+                      required={true}
+                    />
+                    <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: '0.75rem', fontSize: '12px' }}>
+                      <button type="button" className="text-link" onClick={() => { setOtpSent(false); setOtp(''); setApiError('') }}>
+                        Change email
+                      </button>
+                      <button type="button" className="text-link" onClick={() => void handleSendOtp()} disabled={loading}>
+                        Resend OTP
+                      </button>
+                    </div>
+                  </>
+                )}
 
                 {role === 'team' && <>
                   <div className="password-label-row">
@@ -201,14 +347,24 @@ export default function LoginPage() {
                 )}
 
                 <button className="submit-button" type="submit" disabled={loading}>
-                  <span>{loading ? (role === 'team' ? 'Opening workspace...' : 'Checking order...') : role === 'team' ? 'Sign in to logistics' : 'Continue as customer'}</span>
+                  <span>
+                    {loading
+                      ? (role === 'team' ? 'Opening workspace...' : otpSent ? 'Verifying OTP...' : 'Sending OTP...')
+                      : role === 'team'
+                        ? 'Sign in to logistics'
+                        : otpSent
+                          ? 'Verify OTP & Sign in'
+                          : isNewCustomer
+                            ? 'Create Account & Send OTP'
+                            : 'Send OTP to Email'}
+                  </span>
                   {loading ? <span className="button-spinner" aria-hidden="true" /> : <ArrowRight size={18} strokeWidth={1.8} />}
                 </button>
               </form>
 
               <div className="roles-note">
                 <span>{role === 'team' ? 'LOGISTICS TEAM ACCESS' : 'CUSTOMER PORTAL ACCESS'}</span>
-                <p>{role === 'team' ? <>Administrator <i /> Support Agent <i /> Investigator</> : 'Track your shipments and submit support tickets directly.'}</p>
+                <p>{role === 'team' ? <>Administrator <i /> Support Agent <i /> Investigator</> : 'Email OTP verification · View all your previous orders & support tickets.'}</p>
               </div>
             </>
           )}
