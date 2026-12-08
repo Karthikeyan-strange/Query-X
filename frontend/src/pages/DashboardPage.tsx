@@ -694,7 +694,6 @@ function ComplaintDetail({
 
 function IntegrationsPanel({ onSynced, onNotify }: { onSynced: () => void; onNotify: (msg: string) => void }) {
   const [overview, setOverview] = useState<any>(null)
-  const [copiedKey, setCopiedKey] = useState(false)
   const [pushing, setPushing] = useState(false)
   const [pushResult, setPushResult] = useState<{ ok: boolean; text: string } | null>(null)
   const [togglingId, setTogglingId] = useState<string | null>(null)
@@ -721,9 +720,6 @@ function IntegrationsPanel({ onSynced, onNotify }: { onSynced: () => void; onNot
   }, [loadOverview])
 
   const apiKey = overview?.apiKey || 'qx_live_partner_9f8a7b6c5d4e'
-  const apiBase = import.meta.env.VITE_API_URL || 'https://queryx-backend-y1xq.onrender.com/api'
-  const orderWebhookUrl = `${apiBase}/integrations/webhooks/orders`
-  const complaintWebhookUrl = `${apiBase}/integrations/webhooks/complaints`
   const partners: any[] = overview?.partners || [
     { id: 'shiprocket', name: 'Shiprocket Logistics', type: 'Webhook + REST Sync', status: 'Connected', connected: true, authMode: 'X-API-Key', ingestedCount: 0 },
     { id: 'delhivery', name: 'Delhivery Express', type: 'Webhook + Orders Feed', status: 'Connected', connected: true, authMode: 'X-API-Key', ingestedCount: 0 },
@@ -787,24 +783,6 @@ function IntegrationsPanel({ onSynced, onNotify }: { onSynced: () => void; onNot
     setEmailSubject(`Delivery issue reported on ${ord.orderNumber}`)
     setEmailBody(`Customer ${ord.customerName} reported a delay for ${partnerDisplayName} order ${ord.orderNumber} (${ord.deliveryAddress}, ${ord.deliveryCity}).`)
     onNotify(`Loaded ${ord.orderNumber} into Simulator`)
-  }
-
-  const samplePayload = JSON.stringify({
-    partnerName,
-    orderNumber,
-    customerName,
-    customerEmail,
-    deliveryCity,
-    deliveryState: 'Tamil Nadu',
-    orderStatus: 'SHIPPED',
-    emailSubject,
-    emailBody,
-  }, null, 2)
-
-  function copyApiKey() {
-    navigator.clipboard.writeText(apiKey)
-    setCopiedKey(true)
-    setTimeout(() => setCopiedKey(false), 2000)
   }
 
   async function handleTestPush(e: FormEvent) {
@@ -941,35 +919,8 @@ function IntegrationsPanel({ onSynced, onNotify }: { onSynced: () => void; onNot
         </section>
       )}
 
-      <div className="integrations-split">
-        <section className="panel" style={{ padding: '20px' }}>
-          <span className="section-kicker">INTEGRATION ENDPOINTS</span>
-          <h2 style={{ margin: '4px 0 6px' }}>Webhook URLs & API Key</h2>
-          <p style={{ fontSize: '12.5px', color: '#6b5a50', margin: 0 }}>Configure your delivery app to POST JSON payloads to either endpoint with the <code>X-API-Key</code> header.</p>
-          <div className="webhook-endpoint-list">
-            <div className="webhook-endpoint-row">
-              <small>POST · SYNC ORDER & CUSTOMER</small>
-              <code>{orderWebhookUrl}</code>
-            </div>
-            <div className="webhook-endpoint-row">
-              <small>POST · AUTO-CREATE ORDER + COMPLAINT</small>
-              <code>{complaintWebhookUrl}</code>
-            </div>
-            <div className="webhook-endpoint-row">
-              <small>HEADER · X-API-KEY</small>
-              <div className="webhook-key-row">
-                <code>{apiKey}</code>
-                <button type="button" className="btn-copy" onClick={copyApiKey}>
-                  {copiedKey ? <><Check size={13} color="#15803d" /> Copied</> : <><Copy size={13} /> Copy Key</>}
-                </button>
-              </div>
-            </div>
-          </div>
-          <pre className="webhook-code">{samplePayload}</pre>
-        </section>
-
-        <section className="panel" style={{ padding: '20px' }}>
-          <span className="section-kicker">LIVE DEMO SIMULATOR</span>
+      <section className="panel" style={{ padding: '20px' }}>
+        <span className="section-kicker">LIVE DEMO SIMULATOR</span>
           <h2 style={{ margin: '4px 0 6px' }}>Test External App Push</h2>
           <p style={{ fontSize: '12.5px', color: '#6b5a50', margin: 0 }}>Simulate an external delivery app pushing a real customer, order ID, and complaint into QueryX right now.</p>
           <form onSubmit={handleTestPush}>
@@ -1019,13 +970,12 @@ function IntegrationsPanel({ onSynced, onNotify }: { onSynced: () => void; onNot
               </button>
             </div>
           </form>
-          {pushResult && (
-            <div className={`simulator-result${pushResult.ok ? '' : ' error'}`}>
-              <b>{pushResult.ok ? 'Webhook Accepted:' : 'Error:'}</b> {pushResult.text}
-            </div>
-          )}
-        </section>
-      </div>
+        {pushResult && (
+          <div className={`simulator-result${pushResult.ok ? '' : ' error'}`}>
+            <b>{pushResult.ok ? 'Webhook Accepted:' : 'Error:'}</b> {pushResult.text}
+          </div>
+        )}
+      </section>
 
       <section className="panel">
         <div className="panel-heading">
