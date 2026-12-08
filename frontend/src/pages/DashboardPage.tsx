@@ -651,6 +651,11 @@ function ComplaintDetail({
               </div>
 
               <div className="modal-field">
+                <label>Recipient Email</label>
+                <input value={complaint.customerEmail || 'Customer email on file'} readOnly style={{ background: '#f8f5f2', color: '#6b5a50' }} />
+              </div>
+
+              <div className="modal-field">
                 <label>Email Subject</label>
                 <input
                   value={draftSubject}
@@ -1150,18 +1155,29 @@ export default function DashboardPage() {
     }
   }, [showToast])
 
-  const handleResolve = useCallback((c: Complaint, _replySubject: string, _replyBody: string) => {
+  const handleResolve = useCallback((c: Complaint, replySubject: string, replyBody: string) => {
+    const currentUser = getUserProfile()
     setComplaintList((prev) =>
       prev.map((item) => (item.id === c.id ? { ...item, status: 'Resolved' } : item))
     )
     setSelectedComplaint((prev) =>
       prev && prev.id === c.id ? { ...prev, status: 'Resolved' } : prev
     )
-    showToast(`Response approved & sent to ${c.customer} (${c.id} marked Resolved)`)
     if (c.rawId) {
-      api.complaints.updateStatus(c.rawId, 'RESOLVED').catch((err) => {
-        console.warn('Backend status sync note:', err?.message)
-      })
+      api.complaints.sendReply(c.rawId, { subject: replySubject, body: replyBody, agentName: currentUser.name })
+        .then((res) => {
+          if (res?.emailSent) {
+            showToast(`Email sent to ${res.recipientEmail} · ${c.id} marked Resolved`)
+          } else {
+            showToast(`${c.id} marked Resolved (${res?.mailMessage || 'Email skipped: configure Gmail SMTP'})`)
+          }
+        })
+        .catch((err) => {
+          console.warn('Backend send-reply sync note:', err?.message)
+          showToast(`${c.id} marked Resolved`)
+        })
+    } else {
+      showToast(`Response approved & sent to ${c.customer} (${c.id} marked Resolved)`)
     }
   }, [showToast])
 
@@ -1216,13 +1232,13 @@ export default function DashboardPage() {
         <KpiCard title="Critical disruptions" value="03" detail="11 delivery zones affected" icon={<AlertTriangle size={18} />} tone="red" onClick={() => go('Regional Events')} />
         <KpiCard title="Resolved complaints" value={String(complaintList.filter(c => c.status === 'Resolved').length)} detail="Closed with outcome" trend="6.4%" icon={<PackageCheck size={18} />} tone="mint" onClick={() => go('Complaints', 'Resolved')} />
       </section>
-      <div className="dashboard-grid"><ComplaintsTable rows={activeComplaints} onOpen={openComplaint} onAssignMe={handleAssignMe} onViewAll={() => go('Complaints')} compact /><DeliveryMap /></div>
+      <div className="dashboard-grid"><ComplaintsTable rows={activeComplaints} onOpen={openComplaint} onAssignMe={handleAssignMe} onViewAll={() => go('Complaints')} compact /><DeliveryMap complaints={activeComplaints} /></div>
       <div className="lower-grid"><ActivityFeed /><QuickActions onNavigate={go} /></div>
       <div className="dashboard-footnote"><ShieldCheck size={14} /> Customer and shipment data is visible to authorized support personnel only.<span>Last synced 2 minutes ago</span></div>
     </> : <>
       <div className="welcome-row listing-welcome"><div><span className="section-kicker">SOUTH REGION OPERATIONS</span><h1>{title}</h1><p>{active === 'Shipment Tracking' ? 'Search shipment progress and related customer cases.' : active === 'Regional Events' ? 'Monitor weather, road and local incidents affecting delivery operations.' : active === 'Integrations' ? 'Connect external delivery apps to automatically sync orders, customer emails, and complaints.' : `Review and manage ${title.toLowerCase()} across your region.`}</p></div></div>
       {active === 'Shipment Tracking' && <div className="shipment-search panel"><Search size={20} /><div><b>Find a shipment</b><small>Enter an order ID in the search bar above to see its latest events.</small></div><ArrowDownRight size={18} /></div>}
-      {active === 'Regional Events' && <DeliveryMap />}
+      {active === 'Regional Events' && <DeliveryMap complaints={activeComplaints} />}
       {active === 'Regional Events' && <section className="panel regional-event-list"><div className="panel-heading"><div><span className="section-kicker">ACTIVE INCIDENTS</span><h2>Events affecting delivery</h2></div></div>{REGIONAL_INCIDENTS.map((item) => <div className="regional-event-row" key={item}><AlertTriangle size={17} /><span>{item}</span><span className="event-active">Monitoring</span></div>)}</section>}
       {active === 'Integrations' && <IntegrationsPanel onSynced={fetchLiveComplaints} onNotify={showToast} />}
       {active !== 'Regional Events' && active !== 'Integrations' && <ComplaintsTable rows={visibleRows} onOpen={openComplaint} onAssignMe={handleAssignMe} />}

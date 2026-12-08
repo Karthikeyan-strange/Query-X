@@ -1,5 +1,5 @@
 export type LatLng = [latitude: number, longitude: number]
-export type DeliveryMarkerKind = 'warehouse' | 'shipment' | 'destination' | 'disruption'
+export type DeliveryMarkerKind = 'warehouse' | 'complaint' | 'disruption'
 export type DisruptionKind = 'Flood' | 'Cyclone watch' | 'Road closure' | 'Transport strike' | 'Heavy rain'
 
 export interface DeliveryMapMarker {
@@ -30,17 +30,15 @@ export interface HazardSimulationPhase {
   routeStatuses: Record<string, { status: string; details: string }>
 }
 
-export const baseOperationalMarkers: DeliveryMapMarker[] = [
-  { id: 'wh-chennai-north', kind: 'warehouse', name: 'Chennai North Distribution Centre', location: 'Madhavaram, Chennai', status: 'Operational', details: 'Regional sort hub · 1,240 parcels processed today', position: [13.1486, 80.2306] },
-  { id: 'wh-coimbatore', kind: 'warehouse', name: 'Coimbatore Fulfilment Hub', location: 'Neelambur, Coimbatore', status: 'Operational', details: 'Western region warehouse · 680 parcels processed today', position: [11.0582, 77.0867] },
-  { id: 'wh-madurai', kind: 'warehouse', name: 'Madurai South Depot', location: 'Kappalur, Madurai', status: 'Operational', details: 'Southern region cross-dock · 410 parcels processed today', position: [9.8601, 78.0821] },
-  { id: 'shipment-78420319', kind: 'shipment', name: 'Shipment TN-78420319', location: 'Chennai North Hub', status: 'Delayed · In transit', details: 'Last scan 36 minutes ago · Destination: Adyar, Chennai', position: [13.0732, 80.2211] },
-  { id: 'shipment-78419852', kind: 'shipment', name: 'Shipment TN-78419852', location: 'Salem Transit Hub', status: 'In transit', details: 'On schedule · Destination: Gandhipuram, Coimbatore', position: [11.6643, 78.1460] },
-  { id: 'shipment-78417643', kind: 'shipment', name: 'Shipment TN-78417643', location: 'Tiruchirappalli Transit Hub', status: 'In transit', details: 'Arrived at transit hub · Destination: Anna Nagar, Madurai', position: [10.7905, 78.7047] },
-  { id: 'destination-adyar', kind: 'destination', name: 'Delivery · Adyar', location: 'Adyar, Chennai', status: 'Delivery delayed', details: 'Customer Arun Kumar · Order TN-78420319 · ETA pending regional clearance', position: [13.0012, 80.2565] },
-  { id: 'destination-coimbatore', kind: 'destination', name: 'Delivery · Gandhipuram', location: 'Gandhipuram, Coimbatore', status: 'Out for delivery', details: 'Customer Meera Iyer · Order TN-78419852 · Estimated before 6:00 PM', position: [11.0183, 76.9674] },
-  { id: 'destination-madurai', kind: 'destination', name: 'Delivery · Anna Nagar', location: 'Anna Nagar, Madurai', status: 'In transit', details: 'Customer S. Venkatesh · Order TN-78417643 · Estimated tomorrow, 11:00 AM', position: [9.9366, 78.1378] },
+export const regionalWarehouses: DeliveryMapMarker[] = [
+  { id: 'wh-chennai-north', kind: 'warehouse', name: 'Chennai North Distribution Centre', location: 'Madhavaram, Chennai', status: 'Nearby Hub · Operational', details: 'Serving active Chennai corridor complaints', position: [13.1486, 80.2306] },
+  { id: 'wh-coimbatore', kind: 'warehouse', name: 'Coimbatore Fulfilment Hub', location: 'Neelambur, Coimbatore', status: 'Nearby Hub · Operational', details: 'Serving active Coimbatore / Erode complaints', position: [11.0582, 77.0867] },
+  { id: 'wh-madurai', kind: 'warehouse', name: 'Madurai South Depot', location: 'Kappalur, Madurai', status: 'Nearby Hub · Operational', details: 'Serving active Madurai complaints', position: [9.8601, 78.0821] },
+  { id: 'wh-salem', kind: 'warehouse', name: 'Salem Regional Cross-Dock', location: 'Salem, TN', status: 'Nearby Hub · Operational', details: 'Serving active Salem corridor complaints', position: [11.6643, 78.1460] },
+  { id: 'wh-trichy', kind: 'warehouse', name: 'Tiruchirappalli Central Hub', location: 'Tiruchirappalli, TN', status: 'Nearby Hub · Operational', details: 'Serving active Trichy corridor complaints', position: [10.7905, 78.7047] },
 ]
+
+export const baseOperationalMarkers: DeliveryMapMarker[] = regionalWarehouses
 
 export const hazardSimulationPhases: HazardSimulationPhase[] = [
   {
@@ -129,3 +127,12 @@ export const deliveryRoutes: DeliveryRoute[] = [
   { id: 'route-south', name: 'Chennai → Tiruchirappalli → Madurai', status: 'Active · On schedule', details: 'Southern trunk corridor · NH 38', positions: [[13.1486, 80.2306], [11.9570, 79.7737], [10.7905, 78.7047], [9.8601, 78.0821], [9.9366, 78.1378]] },
   { id: 'route-coast', name: 'Chennai → Cuddalore → Nagapattinam', status: 'Weather watch', details: 'Coastal corridor · monitoring rain and wind conditions', positions: [[13.1486, 80.2306], [12.0000, 79.8500], [11.7480, 79.7714], [10.7656, 79.8428]] },
 ]
+
+export function getPhaseForCurrentTime(now: Date = new Date()): HazardSimulationPhase {
+  const hour = now.getHours() + now.getMinutes() / 60
+  if (hour >= 6 && hour < 10) return hazardSimulationPhases[0]
+  if (hour >= 10 && hour < 12.5) return hazardSimulationPhases[1]
+  if (hour >= 12.5 && hour < 15.5) return hazardSimulationPhases[2]
+  if (hour >= 15.5 && hour < 19) return hazardSimulationPhases[3]
+  return hazardSimulationPhases[4]
+}

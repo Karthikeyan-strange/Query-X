@@ -90,6 +90,8 @@ export const api = {
     create: (data: any) => request<any>('/complaints', { method: 'POST', body: JSON.stringify(data) }),
     assign: (id: string, userId: string) => request<any>(`/complaints/${id}/assign?userId=${userId}`, { method: 'PATCH' }),
     updateStatus: (id: string, status: string) => request<any>(`/complaints/${id}/status?status=${encodeURIComponent(status)}`, { method: 'PATCH' }),
+    sendReply: (id: string, data: { subject: string; body: string; agentName?: string }) =>
+      request<any>(`/complaints/${id}/send-reply`, { method: 'POST', body: JSON.stringify(data) }),
   },
 
   // Orders & Tracking

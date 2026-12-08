@@ -2,9 +2,11 @@ package com.logistics.complaint;
 
 import com.logistics.complaint.dto.ComplaintResponseDto;
 import com.logistics.complaint.dto.CreateComplaintRequest;
+import com.logistics.complaint.dto.SendReplyRequest;
 import com.logistics.customer.Customer;
 import com.logistics.customer.CustomerRepository;
 import com.logistics.exception.ResourceNotFoundException;
+import com.logistics.mail.EmailNotificationService;
 import com.logistics.order.Order;
 import com.logistics.order.OrderRepository;
 import com.logistics.user.User;
@@ -29,16 +31,19 @@ public class ComplaintService {
     private final CustomerRepository customerRepository;
     private final OrderRepository orderRepository;
     private final UserRepository userRepository;
+    private final EmailNotificationService emailNotificationService;
 
     public ComplaintService(
             ComplaintRepository complaintRepository,
             CustomerRepository customerRepository,
             OrderRepository orderRepository,
-            UserRepository userRepository) {
+            UserRepository userRepository,
+            EmailNotificationService emailNotificationService) {
         this.complaintRepository = complaintRepository;
         this.customerRepository = customerRepository;
         this.orderRepository = orderRepository;
         this.userRepository = userRepository;
+        this.emailNotificationService = emailNotificationService;
     }
 
     @Transactional(readOnly = true)
@@ -112,5 +117,26 @@ public class ComplaintService {
                 .orElseThrow(() -> new ResourceNotFoundException("Complaint not found with ID: " + complaintId));
         complaint.setStatus(status);
         return ComplaintResponseDto.fromEntity(complaintRepository.save(complaint));
+    }
+
+    @Transactional
+    public java.util.Map<String, Object> sendReplyAndResolve(UUID complaintId, SendReplyRequest req) {
+        Complaint complaint = complaintRepository.findById(complaintId)
+                .orElseThrow(() -> new ResourceNotFoundException("Complaint not found with ID: " + complaintId));
+        String recipientEmail = complaint.getCustomer() != null ? complaint.getCustomer().getEmail() : "";
+
+        EmailNotificationService.MailResult mailResult =
+                emailNotificationService.sendComplaintReply(recipientEmail, req.getSubject(), req.getBody());
+
+        complaint.setStatus("RESOLVED");
+        Complaint saved = complaintRepository.save(complaint);
+
+        java.util.Map<String, Object> result = new java.util.LinkedHashMap<>();
+        result.put("complaint", ComplaintResponseDto.fromEntity(saved));
+        result.put("recipientEmail", recipientEmail);
+        result.put("emailSent", mailResult.sent());
+        result.put("mailStatus", mailResult.status());
+        result.put("mailMessage", mailResult.message());
+        return result;
     }
 }

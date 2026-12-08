@@ -42,6 +42,25 @@ spring:
   flyway:
     enabled: false
 
+  # Gmail SMTP Configuration (reads MAIL_USERNAME & MAIL_PASSWORD from environment)
+  mail:
+    host: smtp.gmail.com
+    port: 587
+    username: ${MAIL_USERNAME:}
+    password: ${MAIL_PASSWORD:}
+    properties:
+      mail:
+        smtp:
+          auth: true
+          starttls:
+            enable: true
+            required: true
+          ssl:
+            protocols: TLSv1.2 TLSv1.3
+          connectiontimeout: 15000
+          timeout: 15000
+          writetimeout: 15000
+
 # Actuator Endpoints Configuration
 management:
   endpoints:
@@ -51,6 +70,9 @@ management:
   endpoint:
     health:
       show-details: always
+  health:
+    mail:
+      enabled: false
 
 # JWT Security Configuration
 app:
