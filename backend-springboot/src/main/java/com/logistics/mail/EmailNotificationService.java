@@ -60,14 +60,18 @@ public class EmailNotificationService {
         // 1. Prefer HTTPS Email API (port 443 - works on Render Free Tier where SMTP 587/465 is blocked)
         if (StringUtils.hasText(brevoApiKey)) {
             MailResult brevoResult = sendViaBrevo(senderAddr, recipient, subject, body);
-            if (brevoResult.sent()) return brevoResult;
-            log.warn("Brevo HTTPS send failed, checking fallback: {}", brevoResult.message());
+            if (!brevoResult.sent()) {
+                log.warn("Brevo HTTPS send failed: {}", brevoResult.message());
+            }
+            return brevoResult;
         }
 
         if (StringUtils.hasText(resendApiKey)) {
             MailResult resendResult = sendViaResend(senderAddr, recipient, subject, body);
-            if (resendResult.sent()) return resendResult;
-            log.warn("Resend HTTPS send failed, checking fallback: {}", resendResult.message());
+            if (!resendResult.sent()) {
+                log.warn("Resend HTTPS send failed: {}", resendResult.message());
+            }
+            return resendResult;
         }
 
         // 2. Fallback to Gmail SMTP (works locally & on hosts with outbound 587 open)
