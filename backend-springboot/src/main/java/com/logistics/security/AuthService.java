@@ -154,9 +154,10 @@ public class AuthService {
         res.put("email", email);
         res.put("emailSent", mailResult.sent());
         res.put("mailStatus", mailResult.status());
+        res.put("mailError", mailResult.sent() ? null : mailResult.message());
         res.put("message", mailResult.sent()
                 ? "OTP sent to " + email + ". Please check your inbox."
-                : "OTP generated (SMTP not configured on this server). Use code: " + otp);
+                : "OTP generated (" + ("FAILED".equals(mailResult.status()) ? "Cloud SMTP blocked/timed out" : "SMTP not configured") + "). Use code: " + otp);
         if (!mailResult.sent()) {
             res.put("demoOtp", otp);
         }
